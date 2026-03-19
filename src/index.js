@@ -48,7 +48,8 @@ async function main() {
   console.log('╚══════════════════════════════════════════════╝');
   console.log();
   console.log(`  Base URL      : ${config.baseUrl}`);
-  console.log(`  Pages/cycle   : ${config.maxPages}`);
+  console.log(`  Sources       : ${config.sources.map((s) => s.name).join(', ')}`);
+  console.log(`  Pages/source  : ${config.maxPages}`);
   console.log(`  Délai requête : ${config.requestDelay}ms`);
   console.log(`  Destinataires : ${config.notifyEmails.length > 0 ? config.notifyEmails.join(', ') : '(aucun)'}`);
   console.log(`  Filtres       : ${formatFilters()}`);
@@ -86,8 +87,6 @@ function formatFilters() {
   const parts = [];
   if (config.filters.regions.length > 0)
     parts.push(`régions=[${config.filters.regions.join(',')}]`);
-  if (config.filters.types.length > 0)
-    parts.push(`types=[${config.filters.types.join(',')}]`);
   if (config.filters.keywords.length > 0)
     parts.push(`mots-clés=[${config.filters.keywords.join(',')}]`);
   return parts.length > 0 ? parts.join(', ') : '(aucun)';

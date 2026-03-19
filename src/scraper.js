@@ -5,13 +5,13 @@ const config = require('./config');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Scrape une page donnée du site ARMP et retourne les appels d'offres.
+ * Scrape une page donnée d'une source filtrée du site ARMP.
  */
-async function scrapePage(pageNumber = 1) {
+async function scrapePage(sourceUrl, pageNumber = 1) {
   const url =
-    pageNumber === 1 ? config.baseUrl : `${config.baseUrl}/?page=${pageNumber}`;
+    pageNumber === 1 ? sourceUrl : `${sourceUrl}&page=${pageNumber}`;
 
-  console.log(`[Scraper] Récupération de la page ${pageNumber} : ${url}`);
+  console.log(`[Scraper]   Page ${pageNumber} : ${url}`);
 
   const { data: html } = await axios.get(url, {
     headers: {
@@ -104,21 +104,32 @@ async function scrapePage(pageNumber = 1) {
 }
 
 /**
- * Scrape plusieurs pages et retourne tous les résultats.
+ * Scrape toutes les sources configurées avec pagination.
  */
 async function scrapeAll() {
   const allTenders = [];
+  const seen = new Set();
 
-  for (let page = 1; page <= config.maxPages; page++) {
-    const tenders = await scrapePage(page);
-    allTenders.push(...tenders);
+  for (const source of config.sources) {
+    console.log(`[Scraper] Source : ${source.name}`);
 
-    if (page < config.maxPages) {
+    for (let page = 1; page <= config.maxPages; page++) {
+      const tenders = await scrapePage(source.url, page);
+
+      // Dédupliquer entre sources
+      for (const t of tenders) {
+        if (t.id && t.id !== '_' && !seen.has(t.id)) {
+          seen.add(t.id);
+          t.source = source.name;
+          allTenders.push(t);
+        }
+      }
+
       await sleep(config.requestDelay);
     }
   }
 
-  console.log(`[Scraper] ${allTenders.length} appels d'offres récupérés sur ${config.maxPages} page(s).`);
+  console.log(`[Scraper] ${allTenders.length} appels d'offres récupérés sur ${config.sources.length} source(s).`);
   return allTenders;
 }
 
@@ -128,21 +139,11 @@ async function scrapeAll() {
 function applyFilters(tenders) {
   let filtered = tenders;
 
-  const { regions, types, keywords } = config.filters;
+  const { regions, keywords } = config.filters;
 
   if (regions.length > 0) {
     filtered = filtered.filter((t) =>
       regions.some((r) => t.region.toUpperCase().includes(r))
-    );
-  }
-
-  if (types.length > 0) {
-    filtered = filtered.filter((t) =>
-      types.some(
-        (tp) =>
-          t.typePublication.toUpperCase() === tp ||
-          t.type.toUpperCase().includes(tp)
-      )
     );
   }
 
