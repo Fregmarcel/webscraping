@@ -1,7 +1,12 @@
 const nodemailer = require('nodemailer');
+const fs = require('fs');
+const path = require('path');
 const config = require('./config');
 
 let transporter = null;
+
+// Fichier pour stocker les infos de threading email
+const threadFile = path.join(__dirname, '..', 'data', 'thread.json');
 
 function getTransporter() {
   if (!transporter) {
@@ -13,6 +18,27 @@ function getTransporter() {
     });
   }
   return transporter;
+}
+
+/**
+ * Charge les infos du fil de discussion email.
+ */
+function loadThread() {
+  try {
+    if (fs.existsSync(threadFile)) {
+      return JSON.parse(fs.readFileSync(threadFile, 'utf-8'));
+    }
+  } catch { /* ignore */ }
+  return { firstMessageId: null, lastMessageId: null, references: [] };
+}
+
+/**
+ * Sauvegarde les infos du fil de discussion email.
+ */
+function saveThread(thread) {
+  const dir = path.dirname(threadFile);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(threadFile, JSON.stringify(thread, null, 2), 'utf-8');
 }
 
 /**
@@ -91,7 +117,12 @@ function buildEmailText(tenders) {
 }
 
 /**
- * Envoie la notification email.
+ * Sujet constant du fil de discussion.
+ */
+const THREAD_SUBJECT = 'Nouveaux appels d\'offres – ARMP Cameroun';
+
+/**
+ * Envoie la notification email en fil de discussion (reply-all).
  */
 async function sendNotification(newTenders) {
   if (newTenders.length === 0) return;
@@ -110,22 +141,37 @@ async function sendNotification(newTenders) {
     return;
   }
 
-  const subject =
-    newTenders.length === 1
-      ? `Nouvel appel d'offres ARMP : ${newTenders[0].title.substring(0, 80)}`
-      : `${newTenders.length} nouveaux appels d'offres – ARMP Cameroun`;
+  // Charger le fil de discussion existant
+  const thread = loadThread();
+  const isReply = thread.firstMessageId !== null;
 
   const mailOptions = {
     from: config.fromEmail,
     to: config.notifyEmails.join(', '),
-    subject,
+    subject: isReply ? `Re: ${THREAD_SUBJECT}` : THREAD_SUBJECT,
     text: buildEmailText(newTenders),
     html: buildEmailHtml(newTenders),
   };
 
+  // Ajouter les headers de threading pour créer un fil de discussion
+  if (isReply) {
+    mailOptions.inReplyTo = thread.lastMessageId;
+    mailOptions.references = thread.references.join(' ');
+  }
+
   try {
     const info = await getTransporter().sendMail(mailOptions);
-    console.log(`[Notifier] Email envoyé avec succès : ${info.messageId}`);
+    const messageId = info.messageId;
+
+    // Mettre à jour le fil de discussion
+    if (!thread.firstMessageId) {
+      thread.firstMessageId = messageId;
+    }
+    thread.lastMessageId = messageId;
+    thread.references.push(messageId);
+    saveThread(thread);
+
+    console.log(`[Notifier] Email envoyé avec succès : ${messageId}${isReply ? ' (fil de discussion)' : ' (nouveau fil)'}`);
   } catch (err) {
     console.error('[Notifier] Erreur lors de l\'envoi de l\'email :', err.message);
   }
