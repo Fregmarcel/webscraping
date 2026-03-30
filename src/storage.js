@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
+const { insertTender, countTendersDb } = require('./database');
 
 const dataDir = path.dirname(config.dataFile);
 
@@ -33,25 +34,35 @@ function saveTenders(tendersMap) {
 /**
  * Compare les nouveaux appels d'offres avec les anciens
  * et retourne uniquement les nouveaux.
+ * Stocke dans le fichier JSON ET dans MySQL.
  */
-function findNewTenders(scrapedTenders) {
+async function findNewTenders(scrapedTenders) {
   const existing = loadTenders();
   const newTenders = [];
 
   for (const tender of scrapedTenders) {
     if (!tender.id || tender.id === '_') continue;
+
+    // Vérifier via le fichier JSON local
     if (!existing[tender.id]) {
       newTenders.push(tender);
       existing[tender.id] = {
         ...tender,
         firstSeen: new Date().toISOString(),
       };
+
+      // Insérer dans MySQL
+      try {
+        await insertTender(tender);
+      } catch (err) {
+        console.error(`[Storage] Erreur MySQL pour ${tender.id} :`, err.message);
+      }
     }
   }
 
   if (newTenders.length > 0) {
     saveTenders(existing);
-    console.log(`[Storage] ${newTenders.length} nouveau(x) appel(s) d'offres enregistré(s).`);
+    console.log(`[Storage] ${newTenders.length} nouveau(x) appel(s) d'offres enregistré(s) (JSON + MySQL).`);
   } else {
     console.log('[Storage] Aucun nouvel appel d\'offres détecté.');
   }
@@ -62,9 +73,14 @@ function findNewTenders(scrapedTenders) {
 /**
  * Retourne le nombre total d'appels d'offres en base.
  */
-function countTenders() {
-  const existing = loadTenders();
-  return Object.keys(existing).length;
+async function countTenders() {
+  try {
+    return await countTendersDb();
+  } catch {
+    // Fallback sur le fichier JSON
+    const existing = loadTenders();
+    return Object.keys(existing).length;
+  }
 }
 
 module.exports = { loadTenders, saveTenders, findNewTenders, countTenders };

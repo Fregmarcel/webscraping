@@ -3,6 +3,7 @@ const config = require('./config');
 const { scrapeAll, applyFilters } = require('./scraper');
 const { findNewTenders, countTenders } = require('./storage');
 const { sendNotification } = require('./notifier');
+const { initDatabase } = require('./database');
 
 /**
  * Exécute un cycle complet : scraping → comparaison → notification.
@@ -21,17 +22,18 @@ async function runCycle() {
     const filtered = applyFilters(allTenders);
 
     // 3. Comparer avec les données existantes
-    const newTenders = findNewTenders(filtered);
+    const newTenders = await findNewTenders(filtered);
 
     // 4. Envoyer notification si nouveaux résultats
     if (newTenders.length > 0) {
       await sendNotification(newTenders);
     }
 
+    const total = await countTenders();
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(
       `[ARMP Scraper] Cycle terminé en ${elapsed}s. ` +
-        `Total en base : ${countTenders()} appels d'offres.`
+        `Total en base : ${total} appels d'offres.`
     );
   } catch (err) {
     console.error('[ARMP Scraper] Erreur pendant le cycle :', err.message);
@@ -53,6 +55,16 @@ async function main() {
   console.log(`  Délai requête : ${config.requestDelay}ms`);
   console.log(`  Destinataires : ${config.notifyEmails.length > 0 ? config.notifyEmails.join(', ') : '(aucun)'}`);
   console.log(`  Filtres       : ${formatFilters()}`);
+  console.log();
+
+  // Initialiser la base de données MySQL
+  try {
+    await initDatabase();
+    console.log(`  Base de données : ${config.db.database}@${config.db.host}`);
+  } catch (err) {
+    console.warn(`[WARN] MySQL non disponible : ${err.message}`);
+    console.warn('[WARN] Les données seront stockées uniquement en JSON.');
+  }
   console.log();
 
   // Mode --once : exécuter un seul cycle et quitter

@@ -45,51 +45,80 @@ function saveThread(thread) {
  * Génère le contenu HTML de l'email pour les nouveaux appels d'offres.
  */
 function buildEmailHtml(tenders) {
-  const rows = tenders
+  // Format carte individuelle pour chaque appel d'offres (responsive mobile)
+  const cards = tenders
     .map(
       (t) => `
-    <tr>
-      <td style="padding:8px;border:1px solid #ddd;">
-        <a href="${escapeHtml(t.detailUrl)}" target="_blank">${escapeHtml(t.title.substring(0, 150))}${t.title.length > 150 ? '...' : ''}</a>
-      </td>
-      <td style="padding:8px;border:1px solid #ddd;">${escapeHtml(t.authority)}</td>
-      <td style="padding:8px;border:1px solid #ddd;">${escapeHtml(t.type)}</td>
-      <td style="padding:8px;border:1px solid #ddd;">${escapeHtml(t.region)}</td>
-      <td style="padding:8px;border:1px solid #ddd;white-space:nowrap;">${escapeHtml(t.amount)}</td>
-      <td style="padding:8px;border:1px solid #ddd;white-space:nowrap;">${escapeHtml(t.publishedOn)}</td>
-      <td style="padding:8px;border:1px solid #ddd;white-space:nowrap;">${escapeHtml(t.closingDate || 'N/A')}</td>
-    </tr>`
+    <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ddd;border-radius:6px;margin-bottom:12px;font-size:14px;">
+      <tr>
+        <td style="background:#2e7d32;color:#fff;padding:10px 12px;font-weight:bold;border-radius:6px 6px 0 0;">
+          <a href="${escapeHtml(t.detailUrl)}" target="_blank" style="color:#fff;text-decoration:underline;">${escapeHtml(t.title.substring(0, 150))}${t.title.length > 150 ? '...' : ''}</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:0;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;color:#666;width:110px;font-weight:bold;">MO/DO</td>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;">${escapeHtml(t.authority)}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;color:#666;font-weight:bold;">Type</td>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;">${escapeHtml(t.type)}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;color:#666;font-weight:bold;">Région</td>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;">${escapeHtml(t.region)}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;color:#666;font-weight:bold;">Montant</td>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;font-weight:bold;color:#2e7d32;">${escapeHtml(t.amount)}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;color:#666;font-weight:bold;">Publié le</td>
+              <td style="padding:8px 12px;border-bottom:1px solid #eee;">${escapeHtml(t.publishedOn)}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 12px;color:#666;font-weight:bold;">Clôture</td>
+              <td style="padding:8px 12px;color:#c62828;font-weight:bold;">${escapeHtml(t.closingDate || 'N/A')}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>`
     )
     .join('');
 
   return `
 <!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"></head>
-<body style="font-family:Arial,sans-serif;color:#333;">
-  <h2 style="color:#2e7d32;">🔔 Nouveaux appels d'offres – ARMP Cameroun</h2>
-  <p><strong>${tenders.length}</strong> nouveau(x) appel(s) d'offres détecté(s) sur
-     <a href="https://armp.cm" target="_blank">armp.cm</a>.</p>
-  <table style="border-collapse:collapse;width:100%;font-size:13px;">
-    <thead>
-      <tr style="background:#2e7d32;color:#fff;">
-        <th style="padding:8px;border:1px solid #ddd;">Titre</th>
-        <th style="padding:8px;border:1px solid #ddd;">MO/DO</th>
-        <th style="padding:8px;border:1px solid #ddd;">Type</th>
-        <th style="padding:8px;border:1px solid #ddd;">Région</th>
-        <th style="padding:8px;border:1px solid #ddd;">Montant</th>
-        <th style="padding:8px;border:1px solid #ddd;">Publié le</th>
-        <th style="padding:8px;border:1px solid #ddd;">Date clôture</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family:Arial,sans-serif;color:#333;margin:0;padding:12px;background:#f5f5f5;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;">
+    <tr>
+      <td style="background:#2e7d32;color:#fff;padding:16px;text-align:center;">
+        <h2 style="margin:0;font-size:18px;">🔔 Nouveaux appels d'offres</h2>
+        <p style="margin:4px 0 0;font-size:13px;opacity:0.9;">ARMP Cameroun</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px;">
+        <p style="margin:0 0 16px;font-size:14px;">
+          <strong>${tenders.length}</strong> nouveau(x) appel(s) d'offres détecté(s) sur
+          <a href="https://armp.cm" target="_blank">armp.cm</a>.
+        </p>
+        ${cards}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;background:#f9f9f9;border-top:1px solid #eee;font-size:11px;color:#888;text-align:center;">
+        Généré automatiquement par ARMP Scraper. Pour vous désabonner, contactez l'administrateur.
+      </td>
+    </tr>
   </table>
-  <p style="margin-top:20px;font-size:12px;color:#888;">
-    Ce message a été généré automatiquement par ARMP Scraper.<br>
-    Pour vous désabonner, contactez l'administrateur.
-  </p>
 </body>
 </html>`;
 }
